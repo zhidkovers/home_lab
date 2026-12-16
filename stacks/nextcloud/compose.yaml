@@ -1,0 +1,83 @@
+services:
+  db:
+    image: postgres:16-alpine
+    platform: linux/amd64
+    container_name: nextcloud-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NC_PG_PASS}
+      POSTGRES_DB: nextcloud
+    volumes:
+      - nc_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d nextcloud -U nextcloud"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+  redis:
+    image: redis:7-alpine
+    platform: linux/amd64
+    container_name: nextcloud-redis
+    restart: unless-stopped
+    networks:
+      - internal
+  nextcloud:
+    image: nextcloud:stable-apache
+    platform: linux/amd64
+    container_name: nextcloud
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts:
+      - "drive.home.arpa:192.168.0.9"
+      - "collabora.home.arpa:192.168.0.9"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NC_PG_PASS}
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: ${NC_ADMIN_USER}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NC_ADMIN_PASS}
+      NEXTCLOUD_TRUSTED_DOMAINS: drive.home.arpa
+      OVERWRITEHOST: drive.home.arpa
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: https://drive.home.arpa
+      TRUSTED_PROXIES: 172.16.0.0/12
+    volumes:
+      - nc_html:/var/www/html
+      - /mnt/hdd/nextcloud-data:/var/www/html/data
+      - ./caddy-root.crt:/usr/local/share/ca-certificates/caddy-root.crt:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - internal
+      - proxy
+  collabora:
+    image: collabora/code:latest
+    platform: linux/amd64
+    container_name: collabora
+    restart: unless-stopped
+    extra_hosts:
+      - "drive.home.arpa:192.168.0.9"
+      - "collabora.home.arpa:192.168.0.9"
+    environment:
+      aliasgroup1: https://drive.home.arpa:443
+      server_name: collabora.home.arpa
+      extra_params: --o:ssl.enable=false --o:ssl.termination=true
+    volumes:
+      - ./caddy-root.crt:/usr/local/share/ca-certificates/caddy-root.crt:ro
+    networks:
+      - proxy
+volumes:
+  nc_db:
+  nc_html:
+networks:
+  internal:
+  proxy:
+    external: true

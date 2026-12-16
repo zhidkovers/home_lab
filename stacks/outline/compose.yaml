@@ -1,0 +1,72 @@
+services:
+  db:
+    image: postgres:16-alpine
+    platform: linux/amd64
+    container_name: outline-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: outline
+      POSTGRES_PASSWORD: ${OUTLINE_PG_PASS}
+      POSTGRES_DB: outline
+    volumes:
+      - outline_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d outline -U outline"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+  redis:
+    image: redis:7-alpine
+    platform: linux/amd64
+    container_name: outline-redis
+    restart: unless-stopped
+    networks:
+      - internal
+  outline:
+    image: outlinewiki/outline:latest
+    platform: linux/amd64
+    container_name: outline
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts:
+      - "auth.home.arpa:192.168.0.9"
+      - "s3.home.arpa:192.168.0.9"
+    environment:
+      NODE_ENV: production
+      URL: https://wiki.home.arpa
+      PORT: "3000"
+      DATABASE_URL: postgres://outline:${OUTLINE_PG_PASS}@db:5432/outline
+      PGSSLMODE: disable
+      REDIS_URL: redis://redis:6379
+      FORCE_HTTPS: "true"
+      FILE_STORAGE: s3
+      AWS_REGION: us-east-1
+      AWS_S3_UPLOAD_BUCKET_URL: https://s3.home.arpa
+      AWS_S3_UPLOAD_BUCKET_NAME: outline
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      AWS_S3_ACL: private
+      OIDC_AUTH_URI: https://auth.home.arpa/application/o/authorize/
+      OIDC_TOKEN_URI: https://auth.home.arpa/application/o/token/
+      OIDC_USERINFO_URI: https://auth.home.arpa/application/o/userinfo/
+      OIDC_USERNAME_CLAIM: preferred_username
+      OIDC_DISPLAY_NAME: Authentik
+      OIDC_SCOPES: openid profile email
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/caddy-root.crt
+    volumes:
+      - ./caddy-root.crt:/etc/ssl/certs/caddy-root.crt:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - internal
+      - proxy
+volumes:
+  outline_db:
+networks:
+  internal:
+  proxy:
+    external: true

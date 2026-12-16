@@ -1,0 +1,54 @@
+lab.home.arpa {
+    tls internal
+    respond "kvadrat lab is up" 200
+}
+
+auth.home.arpa {
+    tls internal
+    reverse_proxy authentik-server:9000
+}
+
+s3.home.arpa {
+    tls internal
+    reverse_proxy seaweedfs:8333
+}
+
+s3-console.home.arpa {
+    tls internal
+    reverse_proxy minio:9001
+}
+
+git.home.arpa {
+    tls internal
+    reverse_proxy gitea:3000
+}
+
+wiki.home.arpa {
+    tls internal
+    reverse_proxy outline:3000
+}
+
+plane.home.arpa {
+    tls internal
+    reverse_proxy plane:80
+}
+
+drive.home.arpa {
+    tls internal
+    reverse_proxy nextcloud:80
+}
+
+collabora.home.arpa {
+    tls internal
+    reverse_proxy collabora:9980
+}
+
+stoat.home.arpa {
+    tls internal
+    reverse_proxy 192.168.0.9:8880
+}
+
+grafana.home.arpa {
+    tls internal
+    reverse_proxy grafana:3000
+}

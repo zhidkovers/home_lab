@@ -1,0 +1,70 @@
+services:
+  plane-db:
+    image: postgres:16-alpine
+    platform: linux/amd64
+    container_name: plane-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${PLANE_PG_PASS}
+      POSTGRES_DB: plane
+    volumes:
+      - plane_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d plane -U plane"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+  plane-redis:
+    image: redis:7-alpine
+    platform: linux/amd64
+    container_name: plane-redis
+    restart: unless-stopped
+    volumes:
+      - plane_redis:/data
+    networks:
+      - internal
+  plane-mq:
+    image: rabbitmq:3-alpine
+    platform: linux/amd64
+    container_name: plane-mq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: plane
+      RABBITMQ_DEFAULT_PASS: ${PLANE_MQ_PASS}
+      RABBITMQ_DEFAULT_VHOST: plane
+    volumes:
+      - plane_mq:/var/lib/rabbitmq
+    networks:
+      - internal
+  plane:
+    image: makeplane/plane-aio-community:stable
+    platform: linux/amd64
+    container_name: plane
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - plane_uploads:/app/uploads
+      - plane_logs:/app/logs
+    depends_on:
+      plane-db:
+        condition: service_healthy
+      plane-redis:
+        condition: service_started
+      plane-mq:
+        condition: service_started
+    networks:
+      - internal
+      - proxy
+volumes:
+  plane_pgdata:
+  plane_redis:
+  plane_mq:
+  plane_uploads:
+  plane_logs:
+networks:
+  internal:
+  proxy:
+    external: true

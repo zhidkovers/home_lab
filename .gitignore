@@ -1,0 +1,9 @@
+.env
+*.env
+.restic.env
+s3.json
+*secrets*
+*.crt
+!*.env.example
+!*.enc.env
+stacks/stoat/data/
